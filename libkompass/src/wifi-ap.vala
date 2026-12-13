@@ -16,6 +16,8 @@ public class Kompass.WifiAp : Gtk.ListBoxRow {
   public void clicked() {
     if (this.active) {
       this.wifi.deactivate_connection.begin();
+    } else if (this.ap.ap?.get_client() == null) {
+      return;
     } else if (this.ap.connections.length > 0) {
       this.ap.activate.begin(null);
     } else {
@@ -76,7 +78,7 @@ public class Kompass.WifiAp : Gtk.ListBoxRow {
 
     this.description = this.active
                        ? "connected"
-                       : this.ap.connections.length > 0
+                       : (this.ap.ap?.get_client() != null && this.ap.connections.length > 0)
                        ? "saved"
                        : this.ap.requires_password
                        ? "protected"
@@ -110,6 +112,9 @@ public class Kompass.WifiAp : Gtk.ListBoxRow {
 
     var rem_action = new SimpleAction("forget", null);
     rem_action.activate.connect(val => {
+      if (this.ap.ap?.get_client() == null) {
+        return;
+      }
       this.ap.connections.foreach(con => {
         con.delete_async.begin(null);
       });
@@ -118,6 +123,9 @@ public class Kompass.WifiAp : Gtk.ListBoxRow {
 
     var edit_action = new SimpleAction("edit", null);
     edit_action.activate.connect(val => {
+      if (this.ap.ap?.get_client() == null) {
+        return;
+      }
       if (this.ap.connections.length > 0) {
         this.open_wifi_dialog(this.ap.connections.get(0));
       } else {
