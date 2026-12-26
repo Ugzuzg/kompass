@@ -45,13 +45,25 @@ public class Kompass.BluetoothDevice : Gtk.ListBoxRow {
     Object(device: device);
   }
 
+  private void on_remove() {
+    try {
+      AstalBluetooth.get_default().adapter.remove_device(this.device);
+    }
+    catch (Error e) {
+      warning("could not remove bluetooth device: %s\n", e.message);
+    }
+  }
+
+  private void on_realize() {
+    this.svg.set_frame_clock(this.get_frame_clock());
+    update_svg_state();
+  }
+
   construct {
     this.actions = new GLib.SimpleActionGroup();
 
     var con_action = new SimpleAction.stateful("connected", null, new Variant.boolean(device.connected));
-    con_action.change_state.connect(val => {
-      this.toggle_connection();
-    });
+    Signal.connect_object(con_action, "change-state", (Callback)toggle_connection, this, ConnectFlags.SWAPPED);
     this.device.bind_property("connected", con_action, "state",
                               BindingFlags.DEFAULT, (binding, srcval, ref targetval) => {
       bool src = (bool)srcval;
@@ -61,14 +73,7 @@ public class Kompass.BluetoothDevice : Gtk.ListBoxRow {
     this.actions.add_action(con_action);
 
     var rem_action = new SimpleAction("remove", null);
-    rem_action.activate.connect(val => {
-      try {
-        AstalBluetooth.get_default().adapter.remove_device(this.device);
-      }
-      catch (Error e) {
-        warning("could not remove bluetooth device: %s\n", e.message);
-      }
-    });
+    Signal.connect_object(rem_action, "activate", (Callback)on_remove, this, ConnectFlags.SWAPPED);
     this.actions.add_action(rem_action);
 
     this.actions.add_action(
@@ -78,13 +83,7 @@ public class Kompass.BluetoothDevice : Gtk.ListBoxRow {
 
     this.insert_action_group("bl-dev", this.actions);
 
-    this.device.notify.connect(() => {
-      update_svg_state();
-    });
-
-    this.realize.connect(() => {
-      this.svg.set_frame_clock(this.get_frame_clock());
-      update_svg_state();
-    });
+    Signal.connect_object(this.device, "notify", (Callback)update_svg_state, this, ConnectFlags.SWAPPED);
+    Signal.connect_object(this, "realize", (Callback)on_realize, this, ConnectFlags.SWAPPED);
   }
 }

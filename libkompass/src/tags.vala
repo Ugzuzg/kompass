@@ -8,6 +8,14 @@ private class Tag : Gtk.Box {
   private Gtk.GestureClick lc;
   private Gtk.GestureClick rc;
 
+  private void on_primary_pressed() {
+    output.focused_tags = 1 << index;
+  }
+
+  private void on_secondary_pressed() {
+    output.focused_tags ^= 1 << index;
+  }
+
   construct {
     valign = Gtk.Align.CENTER;
     halign = Gtk.Align.CENTER;
@@ -22,15 +30,15 @@ private class Tag : Gtk.Box {
 
     lc = new Gtk.GestureClick();
     lc.set_button(Gdk.BUTTON_PRIMARY);
-    lc.pressed.connect(() => output.focused_tags = 1 << index);
+    Signal.connect_object(lc, "pressed", (Callback)on_primary_pressed, this, ConnectFlags.SWAPPED);
     this.add_controller(lc);
 
     rc = new Gtk.GestureClick();
     rc.set_button(Gdk.BUTTON_SECONDARY);
-    rc.pressed.connect(() => output.focused_tags ^= 1 << index);
+    Signal.connect_object(rc, "pressed", (Callback)on_secondary_pressed, this, ConnectFlags.SWAPPED);
     this.add_controller(rc);
 
-    output.notify.connect(update_css);
+    Signal.connect_object(output, "notify", (Callback)update_css, this, ConnectFlags.SWAPPED);
 
     update_css();
   }

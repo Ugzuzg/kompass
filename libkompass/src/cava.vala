@@ -13,6 +13,10 @@ public class Cava : Gtk.Widget {
   private AstalWp.Endpoint default_speaker;
   private ulong connection_id;
 
+  private void on_serial_changed() {
+    this.cava.source = @"$(this.default_speaker.serial)";
+  }
+
   private bool _follow_default_speaker = false;
   public bool follow_default_speaker {
     get {
@@ -24,9 +28,7 @@ public class Cava : Gtk.Widget {
       }
       this._follow_default_speaker = value;
       if (value) {
-        this.connection_id = this.default_speaker.notify["serial"].connect(() => {
-            this.cava.source = @"$(this.default_speaker.serial)";
-          });
+        this.connection_id = Signal.connect_object(this.default_speaker, "notify::serial", (Callback)on_serial_changed, this, ConnectFlags.SWAPPED);
       } else {
         this.default_speaker.disconnect(connection_id);
       }
@@ -43,7 +45,7 @@ public class Cava : Gtk.Widget {
     }
 
     this.default_speaker = AstalWp.get_default().get_default_speaker();
-    this.cava.notify["values"].connect(() => this.queue_draw());
+    Signal.connect_object(this.cava, "notify::values", (Callback)queue_draw, this, ConnectFlags.SWAPPED);
   }
 
   class construct {

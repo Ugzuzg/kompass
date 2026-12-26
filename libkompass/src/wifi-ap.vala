@@ -92,6 +92,26 @@ public class Kompass.WifiAp : Gtk.ListBoxRow {
       network: AstalNetwork.get_default());
   }
 
+  private void on_forget() {
+    if (this.ap.ap?.get_client() == null) {
+      return;
+    }
+    this.ap.connections.foreach(con => {
+      con.delete_async.begin(null);
+    });
+  }
+
+  private void on_edit() {
+    if (this.ap.ap?.get_client() == null) {
+      return;
+    }
+    if (this.ap.connections.length > 0) {
+      this.open_wifi_dialog(this.ap.connections.get(0));
+    } else {
+      this.open_wifi_dialog(null);
+    }
+  }
+
   construct {
     this.actions = new GLib.SimpleActionGroup();
 
@@ -99,9 +119,7 @@ public class Kompass.WifiAp : Gtk.ListBoxRow {
     this.check_active();
 
     var con_action = new SimpleAction.stateful("connected", null, new Variant.boolean(this.active));
-    con_action.change_state.connect(val => {
-      this.clicked();
-    });
+    Signal.connect_object(con_action, "change-state", (Callback)clicked, this, ConnectFlags.SWAPPED);
     this.bind_property("active", con_action, "state",
                        BindingFlags.DEFAULT, (binding, srcval, ref targetval) => {
       bool src = (bool)srcval;
@@ -111,27 +129,11 @@ public class Kompass.WifiAp : Gtk.ListBoxRow {
     this.actions.add_action(con_action);
 
     var rem_action = new SimpleAction("forget", null);
-    rem_action.activate.connect(val => {
-      if (this.ap.ap?.get_client() == null) {
-        return;
-      }
-      this.ap.connections.foreach(con => {
-        con.delete_async.begin(null);
-      });
-    });
+    Signal.connect_object(rem_action, "activate", (Callback)on_forget, this, ConnectFlags.SWAPPED);
     this.actions.add_action(rem_action);
 
     var edit_action = new SimpleAction("edit", null);
-    edit_action.activate.connect(val => {
-      if (this.ap.ap?.get_client() == null) {
-        return;
-      }
-      if (this.ap.connections.length > 0) {
-        this.open_wifi_dialog(this.ap.connections.get(0));
-      } else {
-        this.open_wifi_dialog(null);
-      }
-    });
+    Signal.connect_object(edit_action, "activate", (Callback)on_edit, this, ConnectFlags.SWAPPED);
     this.actions.add_action(edit_action);
 
     this.insert_action_group("wifi-ap", this.actions);

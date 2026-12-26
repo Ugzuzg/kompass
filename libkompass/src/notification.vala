@@ -39,11 +39,19 @@ public class Kompass.Notification : Gtk.ListBoxRow, Adw.Swipeable {
     this.notification.dismiss();
   }
 
+  private static void on_action_clicked(Gtk.Button btn, Notification self) {
+    string? id = btn.get_data<string>("action-id");
+    if (id != null) {
+      self.notification.invoke(id);
+    }
+  }
+
   private void setup_actions() {
     notification.actions.@foreach(a => {
       Gtk.Button action = new Gtk.Button();
       action.label = a.label;
-      action.clicked.connect(() => this.notification.invoke(a.id));
+      action.set_data<string>("action-id", a.id);
+      Signal.connect_object(action, "clicked", (Callback)on_action_clicked, this, (ConnectFlags)0);
       action.hexpand = true;
       action.add_css_class("notification-action");
       this.actions.append(action);
@@ -75,6 +83,40 @@ public class Kompass.Notification : Gtk.ListBoxRow, Adw.Swipeable {
     };
   }
 
+  private void on_animation_done() {
+    this.animation = null;
+    if (swipe_progress != 0) {
+      this.notification.dismiss();
+    }
+  }
+
+  private void on_end_swipe(double v, double t) {
+    var target = new Adw.CallbackAnimationTarget((val) => {
+      swipe_progress = val;
+      box.set_margin_start((int)(this.get_width() * val));
+      box.set_margin_end((int)(-this.get_width() * val));
+    });
+    this.animation = new Adw.SpringAnimation(this, swipe_progress, t, new Adw.SpringParams(0.7, 1.0, 50.0), target) {
+      initial_velocity = v,
+      clamp = t != 0
+    };
+    Signal.connect_object(this.animation, "done", (Callback)on_animation_done, this, ConnectFlags.SWAPPED);
+    this.animation.play();
+  }
+
+  private void on_begin_swipe() {
+    if (this.animation != null) {
+      this.animation.pause();
+      this.animation = null;
+    }
+  }
+
+  private void on_update_swipe(double p) {
+    this.swipe_progress = p;
+    box.set_margin_start((int)(this.get_width() * p));
+    box.set_margin_end((int)(-this.get_width() * p));
+  }
+
   construct {
     this.css_prov = new Gtk.CssProvider();
     this.get_style_context()
@@ -82,34 +124,9 @@ public class Kompass.Notification : Gtk.ListBoxRow, Adw.Swipeable {
 
     this.swipe_tracker = new Adw.SwipeTracker(this);
     this.swipe_tracker.allow_mouse_drag = true;
-    this.swipe_tracker.end_swipe.connect((s, v, t) => {
-      var target = new Adw.CallbackAnimationTarget((v) => {
-        swipe_progress = v;
-        box.set_margin_start((int)(this.get_width() * v));
-        box.set_margin_end((int)(-this.get_width() * v));
-      });
-      this.animation = new Adw.SpringAnimation(this, swipe_progress, t, new Adw.SpringParams(0.7, 1.0, 50.0), target) {
-        initial_velocity = v,
-        clamp = t != 0
-      };
-      animation.done.connect(() => {
-        if (swipe_progress != 0) {
-          this.notification.dismiss();
-        }
-      });
-      animation.play();
-    });
-    this.swipe_tracker.begin_swipe.connect((s) => {
-      if (this.animation != null) {
-        animation.pause();
-        animation = null;
-      }
-    });
-    this.swipe_tracker.update_swipe.connect((s, p) => {
-      this.swipe_progress = p;
-      box.set_margin_start((int)(this.get_width() * p));
-      box.set_margin_end((int)(-this.get_width() * p));
-    });
+    Signal.connect_object(this.swipe_tracker, "end-swipe", (Callback)on_end_swipe, this, ConnectFlags.SWAPPED);
+    Signal.connect_object(this.swipe_tracker, "begin-swipe", (Callback)on_begin_swipe, this, ConnectFlags.SWAPPED);
+    Signal.connect_object(this.swipe_tracker, "update-swipe", (Callback)on_update_swipe, this, ConnectFlags.SWAPPED);
     this.setup_actions();
   }
 

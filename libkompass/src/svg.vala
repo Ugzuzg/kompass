@@ -29,6 +29,12 @@ public class Svg : Adw.Bin {
   private Gtk.Svg svg;
   private Gtk.Image image;
 
+  private void on_realize() {
+    this.svg.set_frame_clock(this.get_frame_clock());
+    this.svg.play();
+    this.svg.set_state(this._state);
+  }
+
   construct {
     this.svg = new Gtk.Svg();
 
@@ -37,11 +43,7 @@ public class Svg : Adw.Bin {
     };
 
     this.set_child(image);
-    this.realize.connect(() => {
-        this.svg.set_frame_clock(this.get_frame_clock());
-        this.svg.play();
-        this.svg.set_state(this._state);
-      });
+    Signal.connect_object(this, "realize", (Callback)on_realize, this, ConnectFlags.SWAPPED);
   }
 }
 }

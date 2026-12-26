@@ -16,6 +16,18 @@ private class TrayItem : Gtk.Button {
     set_css_name("tray-item");
   }
 
+  private void on_menu_model() {
+    menu.menu_model = item.menu_model;
+  }
+
+  private void on_action_group() {
+    this.insert_action_group("dbusmenu", item.action_group);
+  }
+
+  private void on_activate() {
+    item.activate(0, 0);
+  }
+
   construct {
     icon = new Gtk.Image();
     item.bind_property("gicon", icon, "gicon", BindingFlags.SYNC_CREATE);
@@ -26,27 +38,18 @@ private class TrayItem : Gtk.Button {
 
     menu.set_position(Gtk.PositionType.RIGHT);
 
-    item.notify["menu-model"].connect(() => {
-        menu.menu_model = item.menu_model;
-      });
-
-    item.notify["action-group"].connect(() => {
-        this.insert_action_group("dbusmenu", item.action_group);
-      });
+    Signal.connect_object(item, "notify::menu-model", (Callback)on_menu_model, this, ConnectFlags.SWAPPED);
+    Signal.connect_object(item, "notify::action-group", (Callback)on_action_group, this, ConnectFlags.SWAPPED);
     this.insert_action_group("dbusmenu", item.action_group);
 
     lc = new Gtk.GestureClick();
     lc.set_button(Gdk.BUTTON_PRIMARY);
-    lc.pressed.connect(() => {
-        item.activate(0, 0);
-      });
+    Signal.connect_object(lc, "pressed", (Callback)on_activate, this, ConnectFlags.SWAPPED);
     this.add_controller(lc);
 
     rc = new Gtk.GestureClick();
     rc.set_button(Gdk.BUTTON_SECONDARY);
-    rc.pressed.connect(() => {
-        this.open_menu();
-      });
+    Signal.connect_object(rc, "pressed", (Callback)open_menu, this, ConnectFlags.SWAPPED);
     this.add_controller(rc);
   }
 
@@ -57,8 +60,12 @@ private class TrayItem : Gtk.Button {
     }
   }
 
-  ~TrayItem() {
-    menu.unparent();
+  public override void dispose() {
+    if (menu != null) {
+      menu.unparent();
+      menu = null;
+    }
+    base.dispose();
   }
 }
 

@@ -110,40 +110,45 @@ public class PopupNotification : Gtk.ListBoxRow {
     }
   }
 
+  private void on_inner_revealed() {
+    if (!this.inner_revealer.reveal_child) {
+      this.outer_revealer.reveal_child = false;
+      if (!this.outer_revealer.child_revealed) {
+        this.closed();
+      }
+    }
+  }
+
+  private void on_outer_revealed() {
+    if (!this.outer_revealer.reveal_child) {
+      this.closed();
+    } else {
+      this.inner_revealer.reveal_child = true;
+    }
+  }
+
+  private void on_resolved(uint id, AstalNotifd.ClosedReason reason) {
+    if (id == notification.notification.id) {
+      this.inner_revealer.reveal_child = false;
+    }
+  }
+
+  private void on_realize() {
+    GLib.Idle.add(() => {
+      this.show_notif();
+      return GLib.Source.REMOVE;
+    });
+  }
+
   construct {
     this.configure_revealers();
 
     this.inner_revealer.set_child(this.notification);
 
-    this.inner_revealer.notify["child-revealed"].connect(() => {
-        if (!this.inner_revealer.reveal_child) {
-          this.outer_revealer.reveal_child = false;
-          if (!this.outer_revealer.child_revealed) {
-            this.closed();
-          }
-        }
-      });
-
-    this.outer_revealer.notify["child-revealed"].connect(() => {
-        if (!this.outer_revealer.reveal_child) {
-          this.closed();
-        } else {
-          this.inner_revealer.reveal_child = true;
-        }
-      });
-
-    this.notifd.resolved.connect((id, reason) => {
-        if (id == notification.notification.id) {
-          this.inner_revealer.reveal_child = false;
-        }
-      });
-
-    this.realize.connect(() => {
-        GLib.Idle.add(() => {
-          this.show_notif();
-          return GLib.Source.REMOVE;
-        });
-      });
+    Signal.connect_object(this.inner_revealer, "notify::child-revealed", (Callback)on_inner_revealed, this, ConnectFlags.SWAPPED);
+    Signal.connect_object(this.outer_revealer, "notify::child-revealed", (Callback)on_outer_revealed, this, ConnectFlags.SWAPPED);
+    Signal.connect_object(this.notifd, "resolved", (Callback)on_resolved, this, ConnectFlags.SWAPPED);
+    Signal.connect_object(this, "realize", (Callback)on_realize, this, ConnectFlags.SWAPPED);
   }
 }
 }

@@ -54,9 +54,7 @@ public class Kompass.Player : Gtk.Box {
   }
 
   construct {
-    player.notify["cover-art"].connect(() => {
-      update_cover();
-    });
+    Signal.connect_object(player, "notify::cover-art", (Callback)update_cover, this, ConnectFlags.SWAPPED);
     update_cover();
   }
 }
